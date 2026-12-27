@@ -66,13 +66,14 @@ function findCurrentIndex(timetable, stopName, delay) {
     return best;
 }
 
-// Jeden zdroj Portabo pro DPMÚL i MDT. U DPMÚL (useGtfs) dobíráme cíl, jízdní řád a trasu
-// z celostátního GTFS přes linku+spoj; MDT zůstává jen poloha (jeho spoje s GTFS nesedí).
+// Jeden zdroj Portabo pro DPMÚL, MDT i DÚK. S useGtfs dobíráme jízdní řád a trasu
+// z celostátního GTFS přes linku+spoj.
 export default class PortaboProvider extends BaseProvider {
     constructor(providerName, endpoint, useGtfs) {
         super();
         this.providerName = providerName;
         this.endpoint = endpoint;
+        this.idPrefix = endpoint.replace(/[^a-z0-9]+/gi, '_');
         this.useGtfs = useGtfs;
         this.timetableCache = new Map();
     }
@@ -92,7 +93,7 @@ export default class PortaboProvider extends BaseProvider {
         return rawData
             .filter(item => item.lat && item.lng && item.line)
             .map(item => ({
-                id: `${this.endpoint}_${item.vehicle}`,
+                id: `${this.idPrefix}_${item.vehicle}`,
                 provider: this.providerName,
                 lat: item.lat,
                 lon: item.lng,
@@ -100,14 +101,14 @@ export default class PortaboProvider extends BaseProvider {
                 route: String(item.line),
                 headsign: item.destination || 'Neznámý cíl',
                 // Šestimístná linka + spoj, ať se vozy případně nepárují dvakrát
-                globalMatchId: item.spoj ? `${item.cis}_${item.spoj}` : `${this.endpoint}_${item.vehicle}`,
+                globalMatchId: item.cis && item.spoj ? `${item.cis}_${item.spoj}` : `${this.idPrefix}_${item.vehicle}`,
                 delay: `${item.delay || 0} min`,
                 attributes: { ...item }
             }));
     }
 
     linkospoj(attributes) {
-        return this.useGtfs && attributes.spoj ? `${attributes.cis}/${attributes.spoj}` : null;
+        return this.useGtfs && attributes.cis && attributes.spoj ? `${attributes.cis}/${attributes.spoj}` : null;
     }
 
     getTimetableData(attributes) {
@@ -143,7 +144,7 @@ export default class PortaboProvider extends BaseProvider {
 
         return {
             route: attributes.spoj ? `${attributes.line}/${attributes.spoj}` : String(attributes.line),
-            timetableRoute: attributes.spoj ? `${attributes.cis}/${attributes.spoj}` : String(attributes.line),
+            timetableRoute: attributes.cis && attributes.spoj ? `${attributes.cis}/${attributes.spoj}` : String(attributes.line),
             destination: attributes.destination || 'Neznámý cíl',
             stop,
             delay: `${delay} min`,

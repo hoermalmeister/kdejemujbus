@@ -4,7 +4,6 @@ import PidProvider from './providers/PidProvider.js';
 import IdsJmkProvider from './providers/IdsJmkProvider.js';
 import IredoProvider from './providers/IredoProvider.js';
 import IdsokProvider from './providers/IdsokProvider.js';
-import DukProvider from './providers/DukProvider.js';
 import VdvProvider from './providers/VdvProvider.js';
 import IdpkProvider from './providers/IdpkProvider.js';
 import MpvProvider from './providers/MpvProvider.js';
@@ -44,7 +43,8 @@ const providers = [
     new IdsJmkProvider(),
     new IredoProvider(),
     new IdsokProvider(),
-    new DukProvider(),
+    // Portál DÚK blokuje datacentra, polohy DÚK proto bereme ze společného feedu Portabo
+    new PortaboProvider('DÚK', 'duk/portabo', true),
     new VdvProvider(),
     new IdpkProvider(),
     new MpvProvider('ODIS', 'odis'),
@@ -97,17 +97,8 @@ let selectedVehicleKey = null;
 const SELECTED_COLOR = '#a2aab8';
 let jmkTwinsCache = new Map();
 
-let dukDict = {};
-fetch('https://raw.githubusercontent.com/hoermalmeister/kdejemujbus-bridge/main/data/duk_linkospoje.json')
-    .then(res => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        return res.json();
-    })
-    .then(data => {
-        dukDict = data;
-        console.log(`DÚK slovník úspěšně načten z GitHubu: ${Object.keys(data).length} spojů.`);
-    })
-    .catch(e => console.warn("Slovník DÚK z GitHubu se nepodařilo načíst.", e));
+// Slovník krátkých linek DÚK už netřeba: Portabo posílá šestimístnou linku i spoj
+const dukDict = {};
 
 function getProviderColor(provider) {
     if (provider === 'GRAPP') return '#800000';
@@ -136,8 +127,9 @@ function getProviderColor(provider) {
     if (provider === 'MHD Ústí n.O.' || provider === 'MHD Jičín' || provider === 'MHD Tachov' || provider === 'MHD Špindlerův Mlýn') return '#a4c400';
     if (provider === 'TSMK') return '#ff8080';
     if (provider === 'DSZO') return '#ff8080';
-    if (provider === 'DPMÚL') return '#ff8080';
-    if (provider === 'MDT') return '#ff8080';
+    // Stejný zdroj (Portabo) jako DÚK, proto stejná hnědá
+    if (provider === 'DPMÚL') return '#a05a2c';
+    if (provider === 'MDT') return '#a05a2c';
     if (provider === 'DPMHK') return '#ff8080';
     return '#ff8080'; 
 }
@@ -1044,9 +1036,12 @@ function renderVehicles() {
         }
         // PID zničí dublující se DÚK spoj
         if (v.provider === 'DÚK') {
-            if (v.attributes.cisjrFullLine) {
-                const dLine = String(v.attributes.cisjrFullLine).trim();
-                const dRun = String(v.attributes.cisjrRun || "").replace(/^0+/, '').trim() || "0";
+            // linka a spoj z Portaba (cis/spoj), dříve z portálu DÚK (cisjrFullLine/cisjrRun)
+            const dukLine = v.attributes.cis || v.attributes.cisjrFullLine;
+            const dukRun = v.attributes.cis ? v.attributes.spoj : v.attributes.cisjrRun;
+            if (dukLine && dukRun) {
+                const dLine = String(dukLine).trim();
+                const dRun = String(dukRun).replace(/^0+/, '').trim() || "0";
                 
                 // Sestaví identifikátor např. "270430_1016"
                 const matchId = `${dLine}_${dRun}`;
