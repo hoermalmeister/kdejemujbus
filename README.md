@@ -5,7 +5,7 @@
 | GRAPP | ✅ | ✅ | ✅ | ✅ | ✅ |
 | JHMD (Gepard Express) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | PID | ✅ | ✅ | ✅ | ✅ | ✅ |
-| DÚK (z Portabo) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| DÚK (z TMD, záloha Portabo) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | IDOL | ✅ | ✅ | ✅ | ✅ | ✅ |
 | IREDO | ✅ | ✅ | ✅ | ✅ | ✅ |
 | IDS JMK | ✅ | ✅ | ✅ | ✅ | ✅ |

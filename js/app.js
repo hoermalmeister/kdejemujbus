@@ -43,7 +43,7 @@ const providers = [
     new IdsJmkProvider(),
     new IredoProvider(),
     new IdsokProvider(),
-    // Portál DÚK blokuje datacentra, polohy DÚK proto bereme ze společného feedu Portabo
+    // DÚK bere můstek z dispečinku TMD, při výpadku z Portaba (cesta zůstala kvůli sdíleným odkazům)
     new PortaboProvider('DÚK', 'duk/portabo', true),
     new VdvProvider(),
     new IdpkProvider(),
@@ -584,6 +584,7 @@ function renderDetailView() {
             <tr><th>Zastávka</th><td>${d.stop}</td></tr>
             <tr><th>Zpoždění</th><td><b style="color:${delayColor};">${delayText}</b></td></tr>
             <tr><th>Dopravce</th><td style="font-weight:normal; color:#ddd;">${d.carrier}</td></tr>
+            ${d.note ? `<tr><th>Stav</th><td style="font-weight:normal; color:#ddd;">${d.note}</td></tr>` : ''}
         </table>
         <button id="show-timetable-btn" class="panel-btn panel-btn-primary">
             Jízdní řád
@@ -955,8 +956,15 @@ function renderVehicles() {
     const pidFullConnections = new Set();
     const iredoFullLines = new Set();
     const ideskaFullLines = new Set();
+    const railNumbers = new Set();
 
     allVehicles.forEach(v => {
+        // Čísla vlaků z GRAPP a JHMD („Os 6114" → 6114)
+        if (v.provider === 'GRAPP' || v.provider === 'JHMD') {
+            const trainNumber = /^\S+\s+(\d+)$/.exec(v.globalMatchId || '');
+            if (trainNumber) railNumbers.add(trainNumber[1]);
+        }
+
         // PŘEKLAD KRÁTKÉ DÚK LINKY NA 6MÍSTNOU CISJR (vozidlo se vykresluje opakovaně, překládáme jen jednou)
         if (v.provider === 'DÚK' && v.attributes && v.attributes.cisjrLine && v.attributes.cisjrRun && !v.attributes.cisjrFullLine) {
             const cLine = String(v.attributes.cisjrLine).trim();
@@ -1036,6 +1044,9 @@ function renderVehicles() {
         }
         // PID zničí dublující se DÚK spoj
         if (v.provider === 'DÚK') {
+            // Vlak DÚK ukazujeme, jen když ho nemá GRAPP (DÚK zná polohu vlaku méně přesně)
+            if (v.attributes.train && railNumbers.has(v.attributes.train)) return false;
+
             // linka a spoj z Portaba (cis/spoj), dříve z portálu DÚK (cisjrFullLine/cisjrRun)
             const dukLine = v.attributes.cis || v.attributes.cisjrFullLine;
             const dukRun = v.attributes.cis ? v.attributes.spoj : v.attributes.cisjrRun;

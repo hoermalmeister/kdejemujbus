@@ -66,7 +66,21 @@ function findCurrentIndex(timetable, stopName, delay) {
     return best;
 }
 
-// Jeden zdroj Portabo pro DPMÚL, MDT i DÚK. S useGtfs dobíráme jízdní řád a trasu
+// Před začátkem spoje a u vadných hodnot můstek zpoždění neposílá (null)
+function delayText(delay) {
+    return Number.isFinite(delay) ? `${delay} min` : 'Neznámé';
+}
+
+// Co o vozidle říct navíc: ještě nezačalo spoj, nebo má starou polohu
+function vehicleNote(attributes) {
+    const notes = [];
+    if (attributes.state === 'waiting') notes.push('Čeká na začátek spoje');
+    if (attributes.state === 'positioning') notes.push(attributes.spoj || attributes.train ? 'Jede na začátek spoje' : 'Mimo spoj');
+    if (attributes.stale) notes.push(`Poloha stará ${Math.round(attributes.age / 60)} min`);
+    return notes.join(', ') || null;
+}
+
+// Vozidla Ústeckého kraje z můstku: DÚK (dispečink TMD, záloha Portabo), DPMÚL a MDT (Portabo). S useGtfs dobíráme jízdní řád a trasu
 // z celostátního GTFS přes linku+spoj.
 export default class PortaboProvider extends BaseProvider {
     constructor(providerName, endpoint, useGtfs) {
@@ -102,7 +116,7 @@ export default class PortaboProvider extends BaseProvider {
                 headsign: item.destination || 'Neznámý cíl',
                 // Šestimístná linka + spoj, ať se vozy případně nepárují dvakrát
                 globalMatchId: item.cis && item.spoj ? `${item.cis}_${item.spoj}` : `${this.idPrefix}_${item.vehicle}`,
-                delay: `${item.delay || 0} min`,
+                delay: delayText(item.delay),
                 attributes: { ...item }
             }));
     }
@@ -131,9 +145,11 @@ export default class PortaboProvider extends BaseProvider {
     async getDetails(globalId, attributes) {
         if (!attributes) return null;
         const delay = attributes.delay || 0;
+        const run = attributes.spoj || attributes.train; // u vlaku číslo vlaku
+        const note = vehicleNote(attributes);
 
         // Aktuální zastávku pojmenujeme stejně jako v jízdním řádu, aby se v něm zvýraznila
-        let stop = attributes.stop ? displayStopName(attributes.stop) : 'Na trase...';
+        let stop = attributes.stop ? displayStopName(attributes.stop) : (attributes.state || 'running') === 'running' ? 'Na trase...' : '–';
         if (attributes.stop && this.useGtfs) {
             const timetable = await this.getTimetableData(attributes);
             if (timetable) {
@@ -143,12 +159,13 @@ export default class PortaboProvider extends BaseProvider {
         }
 
         return {
-            route: attributes.spoj ? `${attributes.line}/${attributes.spoj}` : String(attributes.line),
-            timetableRoute: attributes.cis && attributes.spoj ? `${attributes.cis}/${attributes.spoj}` : String(attributes.line),
+            route: run ? `${attributes.line}/${run}` : String(attributes.line),
+            timetableRoute: attributes.cis && run ? `${attributes.cis}/${run}` : attributes.train ? `Vlak ${attributes.train}` : String(attributes.line),
             destination: attributes.destination || 'Neznámý cíl',
             stop,
-            delay: `${delay} min`,
-            delayColor: delayColor(delay),
+            delay: delayText(attributes.delay),
+            delayColor: Number.isFinite(attributes.delay) ? delayColor(delay) : '#7f8c8d',
+            note,
             carrier: this.providerName,
             isNAD: false,
             isOdklon: false,
